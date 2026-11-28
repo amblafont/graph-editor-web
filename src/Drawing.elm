@@ -116,6 +116,14 @@ lineToSvg arg attrs =
 makeLatexString s = "\\(" ++ s ++ "\\)"
 withPreamble preamble s = preamble ++ "\n" ++ s
 
+-- The web app centers labels in a fixed-height line box. TikZ otherwise
+-- centers nodes using the natural height/depth of the math material, which
+-- shifts labels with descenders (e.g. \underline{x}, g, \dfrac) vertically.
+-- Fixing the text box dimensions makes all labels share the same baseline.
+nodeTikzTextOptions : List String
+nodeTikzTextOptions =
+    ["text height=0.8em", "text depth=0.2em"]
+
 nodeToTikz : NodeArg -> String
 nodeToTikz arg =
     let (x, y) = arg.pos in
@@ -129,8 +137,7 @@ nodeToTikz arg =
           ["scale=" ++ String.fromFloat arg.scale]
     in
     let options = 
-          let loptions = rotate ++ scale in
-          if loptions == [] then "" else
+          let loptions = nodeTikzTextOptions ++ rotate ++ scale in
           "[" ++ String.join "," loptions ++ "]"
     in
     "\\node" ++ options ++ " at "
