@@ -226,33 +226,17 @@ arrowToTikz args =
                   if args.strokeWidth == 1 then "" else
                   "line width=" ++ dimToTikz (toFloat args.strokeWidth)
             in
-            let (x1, y1) = loop.from in
-            let (x2, y2) = loop.to in
-            let r = abs loop.r in
-            let (cx, cy) = loop.center in
-            
-            -- Math coordinates (Y is negated for TikZ)
-            let my1 = -y1 in
-            let my2 = -y2 in
-            let mcy = -cy in
-            
-            let startAngle = atan2 (my1 - mcy) (x1 - cx) * 180 / pi in
-            let endAngleRaw = atan2 (my2 - mcy) (x2 - cx) * 180 / pi in
-            
-            -- loop.r > 0 means clockwise in SVG (Y down), which is clockwise in Math (Y up) -> decreasing angle
-            -- loop.r < 0 means counter-clockwise in SVG -> increasing angle
-            let endAngle = 
-                  if loop.r > 0 then
-                      if endAngleRaw > startAngle then endAngleRaw - 360 else endAngleRaw
-                  else
-                      if endAngleRaw < startAngle then endAngleRaw + 360 else endAngleRaw
-            in
+            let geom = Geometry.Curve.arcGeometry loop in
+            -- TikZ uses Y up, so negate the SVG angles; the end angle is
+            -- unwrapped to keep the same (large) sweep as the SVG arc.
+            let startAngle = 0 - geom.startAngle * 180 / pi in
+            let endAngle = 0 - geom.endAngle * 180 / pi in
             
             "\\draw[" ++ ArrowStyle.tikzStyle args.backgroundColor args.style ++ width ++ "] "
             ++ pointToTikz loop.from
             ++ " arc [start angle=" ++ String.fromFloat startAngle 
             ++ ", end angle=" ++ String.fromFloat endAngle 
-            ++ ", radius=" ++ dimToTikz r ++ "];"
+            ++ ", radius=" ++ dimToTikz geom.radius ++ "];"
 
 
 lineToTikz : LineArg -> String
@@ -298,19 +282,15 @@ arrowToSvg args attrs0 =
         CurveArc loop ->
             let (x1, y1) = loop.from in
             let (x2, y2) = loop.to in
-            let dx = x2 - x1 in
-            let dy = y2 - y1 in
-            let d = sqrt (dx * dx + dy * dy) in
             let r = abs loop.r in
             let sweepFlag = if loop.r < 0 then "0" else "1" in
             let largeArcFlag = "1" in
             
-            let (cx, cy) = loop.center in
-            
-            -- Tangents
-            let sign = if loop.r < 0 then -1 else 1 in
-            let angleFrom = Point.pointToAngle (-sign * (y1 - cy), sign * (x1 - cx)) * 180 / pi in
-            let angleTo = Point.pointToAngle (-sign * (y2 - cy), sign * (x2 - cx)) * 180 / pi in
+            -- Head/tail tangents come from the circle of the arc that SVG
+            -- actually draws, not from the editing control point loop.center.
+            let geom = Geometry.Curve.arcGeometry loop in
+            let angleFrom = geom.startTangent * 180 / pi in
+            let angleTo = geom.endTangent * 180 / pi in
             
             let imgs = Drawing.ArrowStyle.makeHeadTailImgsWithAngles loop.from loop.to angleFrom angleTo arrowStyle in    
             let mkgen l = 
